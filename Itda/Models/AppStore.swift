@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 final class AppStore: ObservableObject {
     @Published var data: AppData {
