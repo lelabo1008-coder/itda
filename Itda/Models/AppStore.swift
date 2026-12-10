@@ -210,6 +210,15 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// 보이스톡·영상통화가 끝나면 채팅방에 통화 기록을 남긴다.
+    func addCallLog(conversationID: UUID, text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let index = data.conversations.firstIndex(where: { $0.id == conversationID }) else { return }
+        data.conversations[index].messages.append(ChatMessage(text: trimmed, isMine: true))
+        data.conversations[index].lastActivity = Date()
+    }
+
     func report(conversationID: UUID) {
         _ = conversationID
         showToast("신고가 접수되었어요. 운영팀이 확인 후 조치합니다.")

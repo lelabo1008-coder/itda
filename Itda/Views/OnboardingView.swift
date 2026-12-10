@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 // MARK: - Onboarding flow
 
@@ -393,6 +394,9 @@ struct ProfileSetupStepView: View {
     @Binding var draft: MyProfile
     var onFinish: () -> Void
 
+    @State private var photoItem: PhotosPickerItem?
+    @State private var loadingPhoto = false
+
     private var canFinish: Bool {
         !draft.nickname.trimmingCharacters(in: .whitespaces).isEmpty && draft.age >= 19
     }
@@ -403,6 +407,8 @@ struct ProfileSetupStepView: View {
                 Text("프로필을\n완성해 주세요")
                     .font(.itdaTitle(28))
                     .padding(.top, 18)
+
+                photoSection
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("닉네임").font(.itdaCaption(12)).foregroundStyle(Color.secondary)
@@ -466,6 +472,70 @@ struct ProfileSetupStepView: View {
                 .padding(.bottom, 10)
             }
             .background(.ultraThinMaterial)
+        }
+    }
+
+    // MARK: 프로필 사진
+
+    private var photoSection: some View {
+        VStack(spacing: 10) {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                VStack(spacing: 10) {
+                    ZStack(alignment: .bottomTrailing) {
+                        AvatarView(
+                            name: draft.nickname,
+                            colors: draft.colors,
+                            symbol: draft.symbol,
+                            size: 104,
+                            photoData: draft.photoData
+                        )
+                        .overlay(Circle().stroke(ItdaTheme.coral.opacity(0.35), lineWidth: 2))
+
+                        Image(systemName: draft.photoData == nil ? "plus" : "camera.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(ItdaTheme.coral))
+                            .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 2.5))
+                    }
+
+                    HStack(spacing: 6) {
+                        Text(draft.photoData == nil ? "프로필 사진 추가" : "사진 바꾸기")
+                            .font(.itdaHeadline(13))
+                            .foregroundStyle(ItdaTheme.coral)
+                        if loadingPhoto {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.plain)
+            .onChange(of: photoItem) { newItem in
+                loadPhoto(newItem)
+            }
+
+            Text("앨범에서 사진을 고르면 매칭 카드와 프로필에 바로 보여요. 나중에 바꿀 수 있어요.")
+                .font(.itdaCaption(11))
+                .foregroundStyle(Color.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.top, 4)
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem?) {
+        guard let item = item else { return }
+        loadingPhoto = true
+        Task {
+            let raw = try? await item.loadTransferable(type: Data.self)
+            let compressed = raw.flatMap { PhotoSupport.compress($0) }
+            await MainActor.run {
+                if let compressed = compressed {
+                    draft.photoData = compressed
+                }
+                loadingPhoto = false
+            }
         }
     }
 }

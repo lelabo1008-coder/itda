@@ -12,6 +12,7 @@ struct ChatRoomView: View {
     @State private var input = ""
     @State private var showReportAlert = false
     @State private var showBlockAlert = false
+    @State private var activeCall: CallSession?
 
     private var conversation: Conversation? {
         store.data.conversations.first(where: { $0.id == conversationID })
@@ -41,7 +42,23 @@ struct ChatRoomView: View {
                         .foregroundStyle(Color.secondary)
                 }
             }
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                Button {
+                    startCall(.voice)
+                } label: {
+                    Image(systemName: "phone.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                }
+                .accessibilityLabel("보이스톡")
+
+                Button {
+                    startCall(.video)
+                } label: {
+                    Image(systemName: "video.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                }
+                .accessibilityLabel("영상통화")
+
                 Menu {
                     Button {
                         showReportAlert = true
@@ -86,6 +103,18 @@ struct ChatRoomView: View {
                 store.activeConversationID = nil
             }
         }
+        .fullScreenCover(item: $activeCall) { session in
+            CallView(profile: session.profile, kind: session.kind) { log in
+                store.addCallLog(conversationID: conversationID, text: log)
+            }
+            .environmentObject(store)
+        }
+    }
+
+    private func startCall(_ kind: CallKind) {
+        guard let conversation = conversation else { return }
+        Haptics.impact(.light)
+        activeCall = CallSession(profile: conversation.profile, kind: kind)
     }
 
     private func chatBody(_ conversation: Conversation) -> some View {

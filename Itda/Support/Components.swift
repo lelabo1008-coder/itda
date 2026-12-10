@@ -122,13 +122,22 @@ struct AvatarView: View {
     let colors: [String]
     var symbol: String = "person.fill"
     var size: CGFloat = 52
+    /// 내 프로필 사진(가입·프로필 편집에서 등록). 있으면 색상 아바타 대신 사진을 보여 준다.
+    var photoData: Data? = nil
 
     var body: some View {
         ZStack {
-            ItdaTheme.gradient(for: colors)
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.38, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.92))
+            if let image = PhotoSupport.image(from: photoData) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+            } else {
+                ItdaTheme.gradient(for: colors)
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.38, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.92))
+            }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())

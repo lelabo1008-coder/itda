@@ -86,6 +86,8 @@ enum OnboardingStep: Int {
 
 struct MyProfile: Codable, Equatable {
     var nickname: String = "미노"
+    /// 가입·프로필 편집에서 고른 프로필 사진 (JPEG, 긴 변 640px 이하로 압축해 저장)
+    var photoData: Data? = nil
     var age: Int = 35
     var gender: Gender = .male
     var region: String = "경남 창원시"

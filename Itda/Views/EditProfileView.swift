@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 // MARK: - 프로필 편집
 
@@ -8,6 +9,8 @@ struct EditProfileView: View {
 
     @State private var draft = MyProfile()
     @State private var loaded = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var loadingPhoto = false
 
     var body: some View {
         ZStack {
@@ -16,18 +19,65 @@ struct EditProfileView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 14) {
-                        AvatarView(
-                            name: draft.nickname,
-                            colors: draft.colors,
-                            symbol: draft.symbol,
-                            size: 68
-                        )
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("프로필 사진은 데모에서 색상으로 표시돼요")
+                        ZStack(alignment: .bottomTrailing) {
+                            AvatarView(
+                                name: draft.nickname,
+                                colors: draft.colors,
+                                symbol: draft.symbol,
+                                size: 88,
+                                photoData: draft.photoData
+                            )
+                            .overlay(Circle().stroke(ItdaTheme.coral.opacity(0.35), lineWidth: 2))
+
+                            Image(systemName: draft.photoData == nil ? "plus" : "camera.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Color.white)
+                                .frame(width: 26, height: 26)
+                                .background(Circle().fill(ItdaTheme.coral))
+                                .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 2))
+                        }
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("프로필 사진")
                                 .font(.itdaCaption(11))
                                 .foregroundStyle(Color.secondary)
-                            Text("닉네임과 소개는 언제든 바꿀 수 있어요.")
-                                .font(.itdaCaption(11))
+
+                            HStack(spacing: 8) {
+                                PhotosPicker(selection: $photoItem, matching: .images) {
+                                    Text(draft.photoData == nil ? "사진 선택" : "사진 바꾸기")
+                                        .font(.itdaHeadline(12))
+                                        .foregroundStyle(Color.white)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 9)
+                                        .background(Capsule().fill(ItdaTheme.brandGradient))
+                                }
+                                .buttonStyle(.plain)
+                                .onChange(of: photoItem) { newItem in
+                                    loadPhoto(newItem)
+                                }
+
+                                if draft.photoData != nil {
+                                    Button {
+                                        draft.photoData = nil
+                                    } label: {
+                                        Text("삭제")
+                                            .font(.itdaHeadline(12))
+                                            .foregroundStyle(Color.secondary)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 9)
+                                            .background(Capsule().fill(Color(uiColor: .secondarySystemBackground)))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+
+                                if loadingPhoto {
+                                    ProgressView()
+                                        .scaleEffect(0.7)
+                                }
+                            }
+
+                            Text("매칭 카드와 프로필에 이 사진이 보여요.")
+                                .font(.itdaCaption(10))
                                 .foregroundStyle(Color.secondary.opacity(0.8))
                         }
                         Spacer(minLength: 0)
@@ -109,6 +159,21 @@ struct EditProfileView: View {
             guard !loaded else { return }
             draft = store.data.profile
             loaded = true
+        }
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem?) {
+        guard let item = item else { return }
+        loadingPhoto = true
+        Task {
+            let raw = try? await item.loadTransferable(type: Data.self)
+            let compressed = raw.flatMap { PhotoSupport.compress($0) }
+            await MainActor.run {
+                if let compressed = compressed {
+                    draft.photoData = compressed
+                }
+                loadingPhoto = false
+            }
         }
     }
 }

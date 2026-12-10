@@ -14,7 +14,7 @@ struct MatchingView: View {
     @State private var dragOffset: CGSize = .zero
     @State private var isFlying = false
     @State private var matchedProfile: DatingProfile?
-    @State private var showMatch = false
+    @State private var pendingMatch: DatingProfile?
     @State private var showFilter = false
     @State private var segment: MatchSegment = .recommend
     @State private var selectedLike: DatingProfile?
@@ -38,7 +38,7 @@ struct MatchingView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
-                .padding(.bottom, 4)
+                .padding(.bottom, 6)
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showFilter) {
@@ -46,16 +46,13 @@ struct MatchingView: View {
                     FilterEditorView()
                 }
             }
-            .overlay {
-                if showMatch, let profile = matchedProfile {
-                    MatchOverlayView(
-                        profile: profile,
-                        onChat: { openChat(with: profile) },
-                        onClose: {
-                            withAnimation(.easeOut(duration: 0.2)) { showMatch = false }
-                        }
-                    )
-                }
+            .fullScreenCover(item: $matchedProfile) { profile in
+                MatchCelebrationView(
+                    profile: profile,
+                    onChat: { openChat(with: profile) },
+                    onClose: { matchedProfile = nil }
+                )
+                .environmentObject(store)
             }
         }
     }
@@ -183,7 +180,7 @@ struct MatchingView: View {
                 .padding(.top, 4)
             }
         }
-        .sheet(item: $selectedLike) { profile in
+        .sheet(item: $selectedLike, onDismiss: presentPendingMatch) { profile in
             LikeDetailSheet(
                 profile: profile,
                 onAccept: { acceptLike(profile) },
@@ -194,12 +191,16 @@ struct MatchingView: View {
 
     private func acceptLike(_ profile: DatingProfile) {
         selectedLike = nil
+        pendingMatch = profile
         store.acceptLike(profile)
-        matchedProfile = profile
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
-                showMatch = true
-            }
+    }
+
+    /// 좋아요 상세 시트가 닫힌 뒤에 풀스크린 매칭 연출을 띄운다.
+    private func presentPendingMatch() {
+        guard let profile = pendingMatch else { return }
+        pendingMatch = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            matchedProfile = profile
         }
     }
 
@@ -333,7 +334,9 @@ struct MatchingView: View {
             .buttonStyle(.plain)
             .disabled(deck.isEmpty)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .layoutPriority(1)
     }
 
     private var dragGesture: some Gesture {
@@ -384,9 +387,8 @@ struct MatchingView: View {
         case .like:
             let didMatch = store.like(profile)
             if didMatch {
-                matchedProfile = profile
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
-                    showMatch = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                    matchedProfile = profile
                 }
             } else {
                 store.showToast("\(profile.name) 님에게 좋아요를 보냈어요")
@@ -397,9 +399,7 @@ struct MatchingView: View {
     }
 
     private func openChat(with profile: DatingProfile) {
-        withAnimation(.easeOut(duration: 0.2)) {
-            showMatch = false
-        }
+        matchedProfile = nil
         if let id = store.conversationID(for: profile) {
             store.markRead(conversationID: id)
             store.pendingConversationID = id
@@ -482,91 +482,6 @@ struct ProfileCardView: View {
                 .stroke(Color.white.opacity(0.18), lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(0.18), radius: 22, x: 0, y: 14)
-    }
-}
-
-// MARK: - 매칭 성공
-
-struct MatchOverlayView: View {
-    @EnvironmentObject private var store: AppStore
-
-    let profile: DatingProfile
-    var onChat: () -> Void
-    var onClose: () -> Void
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.55)
-                .ignoresSafeArea()
-                .onTapGesture { onClose() }
-
-            VStack(spacing: 16) {
-                Text("잇다!")
-                    .font(.system(size: 42, weight: .black, design: .rounded))
-                    .foregroundStyle(Color.white)
-
-                Text("\(profile.name) 님과 매칭되었어요")
-                    .font(.itdaHeadline(17))
-                    .foregroundStyle(Color.white)
-
-                HStack(spacing: -20) {
-                    AvatarView(
-                        name: store.data.profile.nickname,
-                        colors: store.data.profile.colors,
-                        symbol: "person.fill",
-                        size: 86
-                    )
-                    AvatarView(
-                        name: profile.name,
-                        colors: profile.colors,
-                        symbol: profile.symbol,
-                        size: 86
-                    )
-                }
-                .padding(.vertical, 8)
-
-                Text("지금 바로 대화를 시작해 보세요")
-                    .font(.itdaBody(13))
-                    .foregroundStyle(Color.white.opacity(0.72))
-
-                VStack(spacing: 10) {
-                    Button(action: onChat) {
-                        Text("1:1 채팅 시작")
-                            .font(.itdaHeadline(16))
-                            .foregroundStyle(ItdaTheme.coral)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 15)
-                            .background(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .fill(Color.white)
-                            )
-                    }
-                    .buttonStyle(.plain)
-
-                    Button(action: onClose) {
-                        Text("계속 둘러보기")
-                            .font(.itdaHeadline(14))
-                            .foregroundStyle(Color.white.opacity(0.8))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.top, 6)
-            }
-            .padding(26)
-            .background(
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(Color(hex: 0x2A1720))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 30, style: .continuous)
-                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                    )
-            )
-            .padding(.horizontal, 30)
-            .shadow(color: Color.black.opacity(0.35), radius: 30, x: 0, y: 16)
-        }
-        .transition(.opacity)
     }
 }
 

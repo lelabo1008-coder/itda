@@ -81,7 +81,8 @@ struct ProfileView: View {
                     name: profile.nickname,
                     colors: profile.colors,
                     symbol: profile.symbol,
-                    size: 66
+                    size: 66,
+                    photoData: profile.photoData
                 )
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -297,7 +298,7 @@ struct ProfileView: View {
             Image(systemName: "heart.fill")
                 .font(.system(size: 11))
                 .foregroundStyle(ItdaTheme.coral.opacity(0.7))
-            Text("잇다 v0.1.0 · 데모 빌드")
+            Text("잇다 v0.2.0 · 데모 빌드")
                 .font(.itdaCaption(10))
                 .foregroundStyle(Color.secondary)
             Text("만 19세 이상 이용 가능한 성인 데이팅 서비스입니다.")

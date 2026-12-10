@@ -2,7 +2,7 @@
 #
 # 잇다 iOS 앱 — 서명 없는 IPA 빌드 스크립트
 # GitHub Actions(macos-15-intel)에서 실행됩니다.
-# 결과물: Itda-v0.1.ipa (GitHub Release v0.1.0 자산으로 업로드)
+# 결과물: Itda-v0.2.ipa (GitHub Release v0.2.0 자산으로 업로드)
 #
 set -euo pipefail
 
@@ -44,12 +44,12 @@ echo "================ Package IPA ================"
 APP_PATH="build/Itda.xcarchive/Products/Applications/Itda.app"
 test -d "$APP_PATH"
 
-rm -rf Payload Itda-v0.1.ipa
+rm -rf Payload Itda-v0.2.ipa
 mkdir -p Payload
 cp -R "$APP_PATH" Payload/Itda.app
-zip -qry Itda-v0.1.ipa Payload
+zip -qry Itda-v0.2.ipa Payload
 
-ls -lh Itda-v0.1.ipa
+ls -lh Itda-v0.2.ipa
 /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" Payload/Itda.app/Info.plist || true
 /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/Itda.app/Info.plist || true
 /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Payload/Itda.app/Info.plist || true
@@ -60,10 +60,10 @@ if [ -z "${GH_TOKEN:-}" ]; then
   exit 1
 fi
 
-gh release delete v0.1.0 --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag 2>/dev/null || true
-gh release create v0.1.0 Itda-v0.1.ipa \
+gh release delete v0.2.0 --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag 2>/dev/null || true
+gh release create v0.2.0 Itda-v0.2.ipa \
   --repo "${GITHUB_REPOSITORY}" \
-  --title "Itda v0.1.0 (unsigned IPA)" \
-  --notes "잇다(Itda) iOS 프로토타입 v0.1.0 서명 없는 IPA 빌드입니다. Sideloadly/AltStore 등으로 재서명해 설치하세요."
+  --title "Itda v0.2.0 (unsigned IPA)" \
+  --notes "잇다(Itda) iOS 프로토타입 v0.2.0 서명 없는 IPA 빌드입니다. Sideloadly/AltStore 등으로 재서명해 설치하세요."
 
-echo "완료: Itda-v0.1.ipa 업로드됨"
+echo "완료: Itda-v0.2.ipa 업로드됨"
